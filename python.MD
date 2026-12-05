@@ -23,6 +23,16 @@ Week 3: Files, classes and the command line
 Learn: reading and writing text and CSV files with with open(...), the csv and json modules, classes and __init__, argparse for command-line tools.
 JS comparison: classes look familiar but use explicit self instead of this; JSON handling via json.load() ≈ JSON.parse().
 Exercise: a Deposit class with name, mineral, tonnage and grade, and a method that returns contained metal and estimated in-situ value at a given price. Load 5 deposits from a CSV file and write a summary report to JSON. Run it from the terminal with the price as an argument.
+
+
+
+
+
+
+
+
+
+
 Phase 2 (Weeks 4–6): Working with data
 Goal: load messy real-world data, clean it, analyze it and chart it. This is the skill most employers actually pay for.
 Week 4: pandas basics
@@ -36,6 +46,16 @@ Learn: the requests library, reading JSON from APIs, API keys stored in a .env f
 JS comparison: requests.get(url).json() ≈ await fetch(url).then(r => r.json()), but synchronous by default.
 Exercise: build a commodity price tracker. Pull daily metal prices from a free API, save them to a CSV, and print an alert when a price moves more than 3% in a day. Bonus: pull crypto prices too, since you know that world, and compare volatility.
 Phase 2 milestone: publish one clean notebook on GitHub titled something like "Critical minerals: who produces what" with charts and short commentary. Share it on LinkedIn.
+
+
+
+
+
+
+
+
+
+
 Phase 3 (Weeks 7–9): Mining engineering with Python
 Goal: turn your degree into a technical edge. Most Python developers can't do this part; most mining engineers can't code it.
 Week 7: Geospatial data

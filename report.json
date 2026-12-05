@@ -1,0 +1,40 @@
+{
+  "deposits": [
+    {
+      "name": "North Pit",
+      "mineral": "copper",
+      "contained_metal": 21250.0,
+      "price_used": 9500.0,
+      "in_situ_value": 201875000.0
+    },
+    {
+      "name": "Ridge",
+      "mineral": "copper",
+      "contained_metal": 14400.0,
+      "price_used": 9500.0,
+      "in_situ_value": 136800000.0
+    },
+    {
+      "name": "Creek Zone",
+      "mineral": "nickel",
+      "contained_metal": 15200.0,
+      "price_used": 16000.0,
+      "in_situ_value": 243200000.0
+    },
+    {
+      "name": "Deep Lode",
+      "mineral": "zinc",
+      "contained_metal": 135000.0,
+      "price_used": 2800.0,
+      "in_situ_value": 378000000.0
+    },
+    {
+      "name": "East Flank",
+      "mineral": "copper",
+      "contained_metal": 3000.0,
+      "price_used": 9500.0,
+      "in_situ_value": 28500000.0
+    }
+  ],
+  "total_value": 988375000.0
+}

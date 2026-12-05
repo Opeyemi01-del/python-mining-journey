@@ -1,0 +1,26 @@
+{
+  "deposits": [
+    {
+      "name": "North Pit",
+      "mineral": "copper",
+      "contained_metal": 21250.0,
+      "price_used": 10000.0,
+      "in_situ_value": 212500000.0
+    },
+    {
+      "name": "Ridge",
+      "mineral": "copper",
+      "contained_metal": 14400.0,
+      "price_used": 10000.0,
+      "in_situ_value": 144000000.0
+    },
+    {
+      "name": "East Flank",
+      "mineral": "copper",
+      "contained_metal": 3000.0,
+      "price_used": 10000.0,
+      "in_situ_value": 30000000.0
+    }
+  ],
+  "total_value": 386500000.0
+}
