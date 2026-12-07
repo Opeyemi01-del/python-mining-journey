@@ -1,0 +1,4 @@
+grade,count,min,max,mean,group_mean,above_group_mean,mean_rank
+C,1,68,68,68.0,64.33333333333333,True,1.0
+B,1,65,65,65.0,64.33333333333333,True,2.0
+A,1,60,60,60.0,64.33333333333333,False,3.0
