@@ -1,4 +1,5 @@
 import re
+import json
 import pytest
 from pqc_scanner import QUANTUM_VULNERABLE, scan_code
 
@@ -26,3 +27,13 @@ def test_fail_on_vulnerable_exits_1(tmp_path):
         scan_code(tmp_path, fail_on_vulnerable=True)
 
     assert error.value.code == 1
+    
+
+def test_json_report_has_remediation(tmp_path):
+    (tmp_path / "Vault.sol").write_text("return ecrecover(h, v, r, s);")
+    report_file = tmp_path / "report.json"
+
+    scan_code(tmp_path, json_file=report_file)
+
+    report = json.loads(report_file.read_text())
+    assert "ML-DSA" in report["findings"][0]["remediation"]
