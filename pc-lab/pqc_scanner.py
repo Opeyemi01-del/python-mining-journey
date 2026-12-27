@@ -12,7 +12,9 @@ Usage:
   python pqc_scanner.py tls example.com
   python pqc_scanner.py tls example.com --port 8443
 """
+
 from dataclasses import dataclass, asdict
+from pathlib import Path
 
 @dataclass(frozen=True)
 class Finding:
@@ -21,8 +23,9 @@ class Finding:
     path: str
     line_no: int
     snippet: str
-    
-import sys 
+
+
+import sys
 import json
 import argparse
 import re
@@ -70,25 +73,44 @@ SEVERITY = {
 
 REMEDIATION = {
     "RSA": "Replace RSA key exchange with ML-KEM(FIPS 203) and RSA signature with ML-DSA(FIPS 204).",
-    "ECDSA/ECDH":"Replace ECDH with ML-KEM(hybrid X25519 ML-KEM768 while migrating) and ECDSA with ML-DSA.",
+    "ECDSA/ECDH": "Replace ECDH with ML-KEM(hybrid X25519 ML-KEM768 while migrating) and ECDSA with ML-DSA.",
     "DSA": "Replace DSA with ML-DSA(FIPS 204).",
-    "Diffie-Hellman" : "Replace Diffie-Hellman with ML-KEM (FIPS 203), using hybrid X25519MLKEM768 while migrating",
+    "Diffie-Hellman": "Replace Diffie-Hellman with ML-KEM (FIPS 203), using hybrid X25519MLKEM768 while migrating",
     "Ed25519/X25519": "Replace Ed25519/Ed448 signatures with ML-DSA (FIPS 204) and X25519/X448 key exchange with ML-KEM (FIPS 203), hybrid while migrating.",
     "MD5": "Replace MD5 with SHA-256 or SHA-3 (use Argon2id for passwords).",
     "SHA-1": "Replace SHA-1 with SHA-256 or SHA-3 (use Argon2id for passwords).",
     "DES/3DES": "Replace DES/3DES with AES-256-GCM.",
     "RC4": "Replace RC4 with AES-256-GCM or ChaCha20-Poly1305.",
-    }
+}
 # Hints that the code is already using or preparing for PQC
 PQC_HINTS = r"\bML-?KEM\b|\bML-?DSA\b|\bSLH-?DSA\b|\bKyber\b|\bDilithium\b|\bSPHINCS|\bliboqs\b|\boqs\b"
 
 
-EXTENSIONS = {".py", ".js", ".ts", ".java", ".go", ".rs", ".c", ".cpp", ".h",
-              ".cs", ".php", ".rb", ".yaml", ".yml", ".json", ".conf", ".cfg", ".sol",".toml"}
+EXTENSIONS = {
+    ".py",
+    ".js",
+    ".ts",
+    ".java",
+    ".go",
+    ".rs",
+    ".c",
+    ".cpp",
+    ".h",
+    ".cs",
+    ".php",
+    ".rb",
+    ".yaml",
+    ".yml",
+    ".json",
+    ".conf",
+    ".cfg",
+    ".sol",
+    ".toml",
+}
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build"}
 
 
-def scan_code(root: Path,json_file=None,fail_on_vulnerable=False):
+def scan_code(root: Path, json_file=None, fail_on_vulnerable=False):
     compiled_vuln = {k: re.compile(v, re.I) for k, v in QUANTUM_VULNERABLE.items()}
     compiled_weak = {k: re.compile(v, re.I) for k, v in CLASSICALLY_WEAK.items()}
     pqc = re.compile(PQC_HINTS, re.I)
@@ -112,55 +134,67 @@ def scan_code(root: Path,json_file=None,fail_on_vulnerable=False):
                 continue
             for name, rx in compiled_vuln.items():
                 if rx.search(line):
-                    findings.append(Finding(
-                        category="quantum-vulnerable",
-                        algorithm=name,
-                        path=str(path),
-                        line_no=n,
-                        snippet=line.strip(),
-                    ))
+                    findings.append(
+                        Finding(
+                            category="quantum-vulnerable",
+                            algorithm=name,
+                            path=str(path),
+                            line_no=n,
+                            snippet=line.strip(),
+                        )
+                    )
             for name, rx in compiled_weak.items():
                 if rx.search(line):
-                    findings.append(Finding(
-                        category="classically-weak",
-                        algorithm=name,
-                        path=str(path),
-                        line_no=n,
-                        snippet=line.strip(),
-                    ))
+                    findings.append(
+                        Finding(
+                            category="classically-weak",
+                            algorithm=name,
+                            path=str(path),
+                            line_no=n,
+                            snippet=line.strip(),
+                        )
+                    )
             if pqc.search(line):
                 pqc_hits += 1
 
     print(f"\nScanned {files_scanned} files under {root}\n")
     for f in findings:
-        print(f"[{f.category}] {f.algorithm:<16} {f.path}:{f.line_no}\n    {f.snippet[:100]}")
+        print(
+            f"[{f.category}] {f.algorithm:<16} {f.path}:{f.line_no}\n    {f.snippet[:100]}"
+        )
     summary = Counter((f.category, f.algorithm) for f in findings)
     print("\n--- Summary ---")
 
     total = sum(SEVERITY.get(f.algorithm, 1) for f in findings)
-    print(f'risk value:{total}')
-    
+    print(f"risk value:{total}")
+
     if json_file:
         report = [
-            {**asdict(f), "remediation": REMEDIATION.get(f.algorithm, "Review manually")}
+            {
+                **asdict(f),
+                "remediation": REMEDIATION.get(f.algorithm, "Review manually"),
+            }
             for f in findings
         ]
         with open(json_file, "w") as fh:
             json.dump({"risk_score": total, "findings": report}, fh, indent=2)
-            
+
     for (cat, name), count in summary.most_common():
         print(f"{cat:<20} {name:<16} {count}")
         print(f"    -> {REMEDIATION.get(name, 'Review manually')}")
 
     print(f"PQC-related mentions found: {pqc_hits}")
-    print("\nNote: regex matching gives false positives. Treat this as a "
-          "starting inventory, then verify each hit by hand.")
-    
+    print(
+        "\nNote: regex matching gives false positives. Treat this as a "
+        "starting inventory, then verify each hit by hand."
+    )
+
     if fail_on_vulnerable and any(f.category == "quantum-vulnerable" for f in findings):
         sys.exit(1)
-   
+
 
 # ----------------------------------------------------------------- TLS scan
+
 
 def describe_public_key(key):
     if isinstance(key, rsa.RSAPublicKey):
@@ -193,19 +227,26 @@ def scan_tls(host: str, port: int):
     print(f"Certificate key:    {key_desc}")
     print(f"Signature alg:      {cert.signature_algorithm_oid._name}")
     print(f"Issuer:             {cert.issuer.rfc4514_string()}")
-    print(f"Valid until:        {cert.not_valid_after_utc if hasattr(cert, 'not_valid_after_utc') else cert.not_valid_after}")
+    print(
+        f"Valid until:        {cert.not_valid_after_utc if hasattr(cert, 'not_valid_after_utc') else cert.not_valid_after}"
+    )
 
     print("\n--- Assessment ---")
     if vulnerable:
-        print("Certificate key is quantum-vulnerable (expected today; PQ certificates "
-              "are not yet widely deployed).")
-    print("Python's ssl module cannot show the key-exchange group, so it cannot tell "
-          "you if hybrid X25519+ML-KEM was used.\n"
-          "To check that, try: openssl s_client -connect HOST:443 -groups X25519MLKEM768 "
-          "(needs OpenSSL 3.5+).")
+        print(
+            "Certificate key is quantum-vulnerable (expected today; PQ certificates "
+            "are not yet widely deployed)."
+        )
+    print(
+        "Python's ssl module cannot show the key-exchange group, so it cannot tell "
+        "you if hybrid X25519+ML-KEM was used.\n"
+        "To check that, try: openssl s_client -connect HOST:443 -groups X25519MLKEM768 "
+        "(needs OpenSSL 3.5+)."
+    )
 
 
 # --------------------------------------------------------------------- main
+
 
 def main():
     parser = argparse.ArgumentParser(description="Starter crypto inventory scanner")
@@ -222,7 +263,7 @@ def main():
 
     args = parser.parse_args()
     if args.mode == "code":
-        scan_code(args.path,args.json_file,args.fail_on_vulnerable)
+        scan_code(args.path, args.json_file, args.fail_on_vulnerable)
     else:
         scan_tls(args.host, args.port)
 

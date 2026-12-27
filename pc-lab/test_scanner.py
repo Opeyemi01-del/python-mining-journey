@@ -1,7 +1,7 @@
 import re
 import json
 import pytest
-from pqc_scanner import QUANTUM_VULNERABLE, scan_code
+from pqc_scanner import QUANTUM_VULNERABLE, CLASSICALLY_WEAK, scan_code
 
 
 def test_ecrecover_is_flagged():
@@ -37,3 +37,31 @@ def test_json_report_has_remediation(tmp_path):
 
     report = json.loads(report_file.read_text())
     assert "ML-DSA" in report["findings"][0]["remediation"]
+    
+
+
+def test_rsa_is_flagged():
+    line = "key = rsa.generate_private_key(public_exponent=65537, key_size=2048)"
+    assert re.search(QUANTUM_VULNERABLE["RSA"], line, re.I)
+    
+
+def test_dsa_is_flagged():
+    line = "key = dsa.generate_private_key(public_exponent=65537, key_size=2048)"
+    assert re.search(QUANTUM_VULNERABLE["DSA"], line, re.I)
+    
+
+@pytest.mark.parametrize(
+    "name, line",
+    [
+        ("Diffie-Hellman", "dh.generate_parameters(generator=2, key_size=2048)"),
+        ("Ed25519/X25519", "ed25519.Ed25519PrivateKey.generate()"),
+        ("MD5", "hashlib.md5(data)"),
+        ("SHA-1", "hashlib.sha1(data)"),
+        ("DES/3DES", 'Cipher.getInstance("DES/ECB/PKCS5Padding")'),
+        ("RC4", "cipher = ARC4.new(key)"),
+    ],
+)
+
+def test_pattern_is_flagged(name, line):
+    patterns = {**QUANTUM_VULNERABLE, **CLASSICALLY_WEAK}
+    assert re.search(patterns[name], line, re.I)
