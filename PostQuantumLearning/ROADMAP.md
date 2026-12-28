@@ -13,10 +13,10 @@ Rule: Kenny writes the code first, Claude reviews and explains.
 ## Phase 1: Solid core (weeks 1-2)
 Code:
 - [x] Finding dataclass, severity, --json, --fail-on-vulnerable
-- [ ] REMEDIATION dict + remediation in report/JSON
-- [ ] Web3 patterns: secp256k1, ecrecover, ECDSA.recover; add .sol to EXTENSIONS
-- [ ] Tests with pytest (one test per pattern, one for exit code, one for JSON)
-- [ ] Clean indentation / formatting (VS Code: 4 spaces, Format Document)
+- [X] REMEDIATION dict + remediation in report/JSON
+- [X] Web3 patterns: secp256k1, ecrecover, ECDSA.recover; add .sol to EXTENSIONS
+- [x] Tests with pytest (one test per pattern, one for exit code, one for JSON)
+- [X] Clean indentation / formatting (VS Code: 4 spaces, Format Document)
 Learn:
 - Shor vs Grover (what breaks, what only weakens)
 - Harvest-now-decrypt-later; why signatures and key exchange differ in urgency

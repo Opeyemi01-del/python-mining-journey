@@ -1,12 +1,39 @@
 import re
 import json
 import pytest
+import ast
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from pqc_scanner import (
     QUANTUM_VULNERABLE,
     CLASSICALLY_WEAK,
     find_python_calls,
+    get_key_size,
+    describe_pem,
     scan_code,
 )
+
+
+
+def test_scan_flags_key_file(tmp_path):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.public_key().public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    (tmp_path / "server.pem").write_bytes(pem)
+
+    with pytest.raises(SystemExit):
+        scan_code(tmp_path, fail_on_vulnerable=True)
+
+
+def test_pem_public_key_is_described():
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.public_key().public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    assert describe_pem(pem) == ("RSA-2048", True)
 
 def test_ecrecover_is_flagged():
     line = "return ecrecover(h, v, r, s);"
@@ -74,3 +101,19 @@ def test_pattern_is_flagged(name, line):
 def test_ast_ignores_imports():
     source = "from x import rsa\nkey = rsa.generate_private_key()"
     assert find_python_calls(source) == [(2, "RSA")]
+    
+    
+def test_key_size_is_read():
+    node = ast.parse("rsa.generate_private_key(key_size=2048)").body[0].value
+    assert get_key_size(node) == 2048
+
+
+def test_key_size_variable_is_none():
+    node = ast.parse("rsa.generate_private_key(key_size=SIZE)").body[0].value
+    assert get_key_size(node) is None
+    
+
+
+def test_small_rsa_key_is_flagged():
+    source = "rsa.generate_private_key(key_size=1024)"
+    assert (1, "Small key") in find_python_calls(source)
