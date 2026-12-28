@@ -38,7 +38,7 @@ from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, rsa
-
+from cryptography.hazmat.primitives import serialization
 # ---------------------------------------------------------------- code scan
 
 # Broken by Shor's algorithm on a large quantum computer -> must migrate to PQC
@@ -70,6 +70,7 @@ SEVERITY = {
     "SHA-1": 2,
     "DES/3DES": 4,
     "RC4": 4,
+    "Small key": 4,
 }
 # 4 = broken today, 3 = broken by quantum, 2 = weak.
 
@@ -83,6 +84,7 @@ REMEDIATION = {
     "SHA-1": "Replace SHA-1 with SHA-256 or SHA-3 (use Argon2id for passwords).",
     "DES/3DES": "Replace DES/3DES with AES-256-GCM.",
     "RC4": "Replace RC4 with AES-256-GCM or ChaCha20-Poly1305.",
+    "Small key": "Use at least 3072-bit keys for now, then migrate to ML-KEM or ML-DSA"
 }
 # Hints that the code is already using or preparing for PQC
 PQC_HINTS = r"\bML-?KEM\b|\bML-?DSA\b|\bSLH-?DSA\b|\bKyber\b|\bDilithium\b|\bSPHINCS|\bliboqs\b|\boqs\b"
@@ -110,6 +112,8 @@ EXTENSIONS = {
     ".toml",
 }
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build"}
+PEM_EXTENSIONS = {".pem", ".crt", ".cer", ".key"}
+
 
 PYTHON_CALLS = {
     "rsa.generate_private_key": "RSA",
@@ -125,6 +129,12 @@ PYTHON_CALLS = {
     "ARC4.new": "RC4",
 }
 
+def get_key_size(node):
+    for kw in node.keywords:
+        if kw.arg == "key_size" and isinstance(kw.value, ast.Constant):
+            return kw.value.value
+    return None
+
 
 def find_python_calls(source):
     found = []
@@ -134,7 +144,35 @@ def find_python_calls(source):
             name = ".".join(parts[-2:])
             if name in PYTHON_CALLS:
                 found.append((node.lineno, PYTHON_CALLS[name]))
+                size = get_key_size(node)
+                if PYTHON_CALLS[name] in ("RSA", "DSA") and size is not None and size < 2048:
+                    found.append((node.lineno, "Small key"))
     return sorted(found)
+
+def describe_pem(data):
+    try:
+        if b"BEGIN CERTIFICATE-----" in data:
+            key = x509.load_pem_x509_certificate(data).public_key()
+        elif b"BEGIN PUBLIC KEY-----" in data:
+            key = serialization.load_pem_public_key(data)
+        elif b"PRIVATE KEY-----" in data:
+            key = serialization.load_pem_private_key(data, password=None).public_key()
+        else:
+            return None
+    except (ValueError, TypeError):
+        return None  # damaged, unsupported or password-protected
+    return describe_public_key(key)
+
+def find_pem_keys(data):
+    result = describe_pem(data)
+    if result is None or not result[1]:
+        return []
+    kind, _, size = result[0].split()[0].partition("-")
+    names = {"ECDSA": "ECDSA/ECDH", "Ed25519": "Ed25519/X25519", "Ed448": "Ed25519/X25519"}
+    found = [names.get(kind, kind)]
+    if size and int(size) < 2048:
+        found.append("Small key")
+    return found
 
 
 def scan_code(root: Path, json_file=None, fail_on_vulnerable=False):
@@ -149,13 +187,18 @@ def scan_code(root: Path, json_file=None, fail_on_vulnerable=False):
     for path in root.rglob("*"):
         if any(part in SKIP_DIRS for part in path.parts):
             continue
-        if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
+        if not path.is_file() or path.suffix.lower() not in EXTENSIONS | PEM_EXTENSIONS:
             continue
         try:
             text = path.read_text(errors="ignore")
         except OSError:
             continue
         files_scanned += 1
+        if path.suffix.lower() in PEM_EXTENSIONS:
+            for name in find_pem_keys(path.read_bytes()):
+                category = "quantum-vulnerable" if name in QUANTUM_VULNERABLE else "classically-weak"
+                findings.append(Finding(category, name, str(path), 1, "key or certificate file"))
+            continue
         lines = text.splitlines()
         code_lines = [
             (n, line)
@@ -296,7 +339,12 @@ def main():
     if args.mode == "code":
         scan_code(args.path, args.json_file, args.fail_on_vulnerable)
     else:
-        scan_tls(args.host, args.port)
+        try:
+            scan_tls(args.host, args.port)
+        except ssl.SSLCertVerificationError as e:
+            sys.exit(f"Could not verify the certificate for {args.host}: {e.verify_message}")
+        except OSError as e:
+            sys.exit(f"Could not connect to {args.host}:{args.port}: {e}")
 
 
 if __name__ == "__main__":
