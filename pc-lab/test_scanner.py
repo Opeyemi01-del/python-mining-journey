@@ -1,8 +1,12 @@
 import re
 import json
 import pytest
-from pqc_scanner import QUANTUM_VULNERABLE, CLASSICALLY_WEAK, scan_code
-
+from pqc_scanner import (
+    QUANTUM_VULNERABLE,
+    CLASSICALLY_WEAK,
+    find_python_calls,
+    scan_code,
+)
 
 def test_ecrecover_is_flagged():
     line = "return ecrecover(h, v, r, s);"
@@ -65,3 +69,8 @@ def test_dsa_is_flagged():
 def test_pattern_is_flagged(name, line):
     patterns = {**QUANTUM_VULNERABLE, **CLASSICALLY_WEAK}
     assert re.search(patterns[name], line, re.I)
+    
+    
+def test_ast_ignores_imports():
+    source = "from x import rsa\nkey = rsa.generate_private_key()"
+    assert find_python_calls(source) == [(2, "RSA")]

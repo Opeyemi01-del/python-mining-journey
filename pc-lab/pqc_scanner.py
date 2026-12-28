@@ -16,6 +16,7 @@ Usage:
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
+
 @dataclass(frozen=True)
 class Finding:
     category: str
@@ -25,6 +26,7 @@ class Finding:
     snippet: str
 
 
+import ast
 import sys
 import json
 import argparse
@@ -109,6 +111,31 @@ EXTENSIONS = {
 }
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build"}
 
+PYTHON_CALLS = {
+    "rsa.generate_private_key": "RSA",
+    "ec.generate_private_key": "ECDSA/ECDH",
+    "Ed25519PrivateKey.generate": "Ed25519/X25519",
+    "hashlib.md5": "MD5",
+    "hashlib.sha1": "SHA-1",
+    "dsa.generate_private_key": "DSA",
+    "dh.generate_parameters": "Diffie-Hellman",
+    "X25519PrivateKey.generate": "Ed25519/X25519",
+    "DES.new": "DES/3DES",
+    "DES3.new": "DES/3DES",
+    "ARC4.new": "RC4",
+}
+
+
+def find_python_calls(source):
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            parts = ast.unparse(node.func).split(".")
+            name = ".".join(parts[-2:])
+            if name in PYTHON_CALLS:
+                found.append((node.lineno, PYTHON_CALLS[name]))
+    return sorted(found)
+
 
 def scan_code(root: Path, json_file=None, fail_on_vulnerable=False):
     compiled_vuln = {k: re.compile(v, re.I) for k, v in QUANTUM_VULNERABLE.items()}
@@ -129,33 +156,37 @@ def scan_code(root: Path, json_file=None, fail_on_vulnerable=False):
         except OSError:
             continue
         files_scanned += 1
-        for n, line in enumerate(text.splitlines(), 1):
-            if line.strip().startswith(("#", "//", "/*", "*")):
-                continue
-            for name, rx in compiled_vuln.items():
-                if rx.search(line):
-                    findings.append(
-                        Finding(
-                            category="quantum-vulnerable",
-                            algorithm=name,
-                            path=str(path),
-                            line_no=n,
-                            snippet=line.strip(),
-                        )
-                    )
-            for name, rx in compiled_weak.items():
-                if rx.search(line):
-                    findings.append(
-                        Finding(
-                            category="classically-weak",
-                            algorithm=name,
-                            path=str(path),
-                            line_no=n,
-                            snippet=line.strip(),
-                        )
-                    )
-            if pqc.search(line):
-                pqc_hits += 1
+        lines = text.splitlines()
+        code_lines = [
+            (n, line)
+            for n, line in enumerate(lines, 1)
+            if not line.strip().startswith(("#", "//", "/*", "*"))
+        ]
+        pqc_hits += sum(1 for n, line in code_lines if pqc.search(line))
+
+        hits = None
+        if path.suffix.lower() == ".py":
+            try:
+                hits = find_python_calls(text)
+            except SyntaxError:
+                pass  # broken Python file: fall back to regex
+
+        if hits is None:
+            patterns = {**compiled_vuln, **compiled_weak}
+            hits = [
+                (n, name)
+                for n, line in code_lines
+                for name, rx in patterns.items()
+                if rx.search(line)
+            ]
+
+        for n, name in hits:
+            category = (
+                "quantum-vulnerable"
+                if name in QUANTUM_VULNERABLE
+                else "classically-weak"
+            )
+            findings.append(Finding(category, name, str(path), n, lines[n - 1].strip()))
 
     print(f"\nScanned {files_scanned} files under {root}\n")
     for f in findings:
