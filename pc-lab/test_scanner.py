@@ -10,6 +10,8 @@ from pqc_scanner import (
     find_python_calls,
     get_key_size,
     describe_pem,
+    Finding,
+    to_cbom,
     scan_code,
 )
 
@@ -25,6 +27,16 @@ def test_scan_flags_key_file(tmp_path):
 
     with pytest.raises(SystemExit):
         scan_code(tmp_path, fail_on_vulnerable=True)
+
+
+def test_cbom_groups_by_algorithm():
+    findings = [
+        Finding("quantum-vulnerable", "RSA", "a.py", 1, "x"),
+        Finding("quantum-vulnerable", "RSA", "b.py", 7, "y"),
+    ]
+    cbom = to_cbom(findings)
+    assert len(cbom["components"]) == 1
+    assert len(cbom["components"][0]["evidence"]["occurrences"]) == 2
 
 
 def test_pem_public_key_is_described():

@@ -175,7 +175,34 @@ def find_pem_keys(data):
     return found
 
 
-def scan_code(root: Path, json_file=None, fail_on_vulnerable=False):
+def to_cbom(findings):
+    components = {}
+    for f in findings:
+        if f.algorithm == "Small key":
+            continue  # a weakness, not an algorithm
+        if f.algorithm not in components:
+            properties = {"assetType": "algorithm"}
+            if f.category == "quantum-vulnerable":
+                properties["algorithmProperties"] = {"nistQuantumSecurityLevel": 0}
+            components[f.algorithm] = {
+                "type": "cryptographic-asset",
+                "name": f.algorithm,
+                "cryptoProperties": properties,
+                "evidence": {"occurrences": []},
+            }
+        components[f.algorithm]["evidence"]["occurrences"].append(
+            {"location": f.path, "line": f.line_no}
+        )
+    return {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "version": 1,
+        "components": list(components.values()),
+    }
+
+
+
+def scan_code(root: Path, json_file=None, fail_on_vulnerable=False, cbom_file=None):
     compiled_vuln = {k: re.compile(v, re.I) for k, v in QUANTUM_VULNERABLE.items()}
     compiled_weak = {k: re.compile(v, re.I) for k, v in CLASSICALLY_WEAK.items()}
     pqc = re.compile(PQC_HINTS, re.I)
@@ -252,7 +279,11 @@ def scan_code(root: Path, json_file=None, fail_on_vulnerable=False):
         ]
         with open(json_file, "w") as fh:
             json.dump({"risk_score": total, "findings": report}, fh, indent=2)
-
+       
+    if cbom_file:
+        with open(cbom_file, "w") as fh:
+            json.dump(to_cbom(findings), fh, indent=2)
+            
     for (cat, name), count in summary.most_common():
         print(f"{cat:<20} {name:<16} {count}")
         print(f"    -> {REMEDIATION.get(name, 'Review manually')}")
@@ -330,6 +361,7 @@ def main():
     p_code.add_argument("path", type=Path)
     p_code.add_argument("--json", dest="json_file")
     p_code.add_argument("--fail-on-vulnerable", action="store_true")
+    p_code.add_argument("--cbom", dest="cbom_file")
 
     p_tls = sub.add_parser("tls", help="inspect a TLS endpoint")
     p_tls.add_argument("host")
@@ -337,7 +369,7 @@ def main():
 
     args = parser.parse_args()
     if args.mode == "code":
-        scan_code(args.path, args.json_file, args.fail_on_vulnerable)
+        scan_code(args.path, args.json_file, args.fail_on_vulnerable,args.cbom_file)
     else:
         try:
             scan_tls(args.host, args.port)
