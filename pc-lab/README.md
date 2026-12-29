@@ -38,6 +38,9 @@ python pqc_scanner.py code test_project --fail-on-vulnerable
 
 # Inspect a TLS endpoint
 python pqc_scanner.py tls github.com --port 443
+
+# Export a CycloneDX 1.6 cryptography bill of materials (CBOM)
+python pqc_scanner.py code test_project --cbom cbom.json
 ```
 
 ## Example output
@@ -80,3 +83,10 @@ python -m pytest
 Scan only code you own, code you have written permission to scan, or public
 repositories within their licences. Do not probe other people's servers beyond a
 normal TLS handshake without a signed scope.
+
+## Roadmap
+
+- Move detection patterns into a rules file
+- Package it as a `pqc-scan` command
+- Run it as a GitHub Action
+- Check for hybrid key exchange (X25519MLKEM768) in TLS

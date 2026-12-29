@@ -23,16 +23,16 @@ Learn:
 
 ## Phase 2: Accuracy (weeks 3-4)
 Code:
-- [ ] ast-based Python detection (calls, key sizes), kill import/comment false positives
-- [ ] Per-language rules file (patterns out of the .py, into JSON/YAML)
-- [ ] Scan key/cert files (.pem, .crt) with the cryptography package
+- [X] ast-based Python detection (calls, key sizes), kill import/comment false positives
+- [X] Per-language rules file (patterns out of the .py, into JSON/YAML)
+- [X] Scan key/cert files (.pem, .crt) with the cryptography package
 Learn:
 - NIST FIPS 203 (ML-KEM), 204 (ML-DSA), 205 (SLH-DSA); FN-DSA draft
 - NIST IR 8547 migration timeline (verify current status on nist.gov)
 
 ## Phase 3: Product shape (weeks 5-6)
 Code:
-- [ ] CycloneDX 1.6 CBOM export (--cbom FILE)
+- [x] CycloneDX 1.6 CBOM export (--cbom FILE)
 - [ ] Packaging: pyproject.toml, `pqc-scan` command
 - [ ] GitHub Action wrapper + CI badge for the repo's own tests
 - [ ] Better TLS check: openssl s_client -groups X25519MLKEM768 via subprocess
